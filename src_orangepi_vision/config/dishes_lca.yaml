@@ -1,18 +1,38 @@
-# CanteenPulse Target Dishes, Surface Density (rho), and LCA Embodied Energy Factors
-# NOTE:
-# - `rho_g_per_full_tray_ratio`: initial prior weight (g) if a dish occupies 100% of normalized tray area (area_ratio = 1.0).
-#   Equivalently: est_weight_g = area_ratio * rho_g_per_full_tray_ratio.
-#   Values below are initial priors and MUST be updated via kitchen-scale calibration (calibration_template.csv).
-# - `energy_wh_per_g`: embodied LCA energy factor (Wh per gram of food), combining agricultural production,
-#   cold-chain/transport, and canteen cooking energy. Refine with cited LCA literature before Interim Report.
-# - `co2_g_per_g`: embodied carbon footprint (g CO2e per gram of food).
+# CanteenPulse Target Dishes, Surface Density (rho), and LCA Embodied Energy / Carbon Factors
+# ============================================================================================
+# Functional Unit: 1 gram of COOKED / SERVED food on the canteen tray (ready-to-eat mass basis).
+#
+# Unit Conversions:
+#   - Embodied primary energy: 1 MJ/kg = 0.2778 Wh/g  (1,000,000 J / 3,600 J·Wh^-1 / 1,000 g)
+#   - Carbon footprint:        1 kg CO2e/kg = 1.0 g CO2e/g
+#
+# Authoritative LCA References (citable directly in the English Interim Report):
+#   [PN18]  Poore, J., & Nemecek, T. (2018). "Reducing food's environmental impacts through
+#           producers and consumers." Science, 360(6392), 987–992. (Global mean cradle-to-retail
+#           GHG intensities via OWID compilation: pig meat 12.31, poultry meat 9.87, eggs 4.67,
+#           dry rice 4.45, tofu 3.16–3.20, tomatoes 2.09, wheat & rye 1.57, brassicas 0.51 kg CO2e/kg.)
+#   [CK03]  Carlsson-Kanyama, A., Ekström, M. P., & Shanahan, H. (2003). "Food and life cycle
+#           energy inputs: consequences of diet and ways to increase efficiency." Ecological
+#           Economics, 44(2–3), 293–307. (Table 1 ready-to-eat cooked primary energy inputs:
+#           cooked pork 40 MJ/kg, cooked chicken 35 MJ/kg, cooked eggs 18 MJ/kg, cooked soybeans
+#           7.9 MJ/kg, cooked rice 6.1–7.4 MJ/kg, cooked wheat pasta 6.8–7.5 MJ/kg, open-field veg 2–6 MJ/kg.)
+#   [FAO13] FAO (2013). "Food wastage footprint: Impacts on natural resources – Summary report."
+#           Food and Agriculture Organization of the United Nations, Rome. (Food-waste LCA boundary
+#           and cooked-yield accounting principles.)
+#
+# Surface Density Note:
+#   - `rho_g_per_full_tray_ratio`: initial prior weight (g) if a dish occupies 100% of normalized
+#     reference tray area (`tray_area_cm2` in vision.yaml). MUST be updated via kitchen-scale
+#     calibration (`scripts/evaluate_calibration.py`).
 
 default_dish:
   display_name: "Unknown Dish"
   category: "mixed"
   rho_g_per_full_tray_ratio: 650.0
-  energy_wh_per_g: 2.20
-  co2_g_per_g: 2.50
+  # Mixed canteen dish prior (~16.2 MJ/kg primary energy; weighted blend of plant & animal dishes)
+  energy_wh_per_g: 4.50
+  co2_g_per_g: 4.30
+  lca_source: "Mixed canteen dish prior derived from [PN18], [CK03], and [FAO13]"
 
 dishes:
   steamed_rice:
@@ -21,8 +41,11 @@ dishes:
     display_name_zh: "白米饭"
     category: "staple"
     rho_g_per_full_tray_ratio: 850.0
-    energy_wh_per_g: 1.50
-    co2_g_per_g: 2.70
+    # [CK03] Cooked rice (bulk to single portion): 6.1–7.4 MJ/kg -> 6.5 MJ/kg * 0.2778 = 1.80 Wh/g
+    energy_wh_per_g: 1.80
+    # [PN18] Dry rice 4.45 kg CO2e/kg / 2.5x cooked hydration yield + ~0.10 g/g canteen steaming = 1.90 g CO2e/g
+    co2_g_per_g: 1.90
+    lca_source: "Poore & Nemecek (Science, 2018) [dry rice 4.45 kg CO2e/kg, 2.5x cooked yield]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [6.1-7.4 MJ/kg cooked]"
 
   braised_pork:
     class_id: 1
@@ -30,8 +53,11 @@ dishes:
     display_name_zh: "红烧肉"
     category: "meat"
     rho_g_per_full_tray_ratio: 920.0
-    energy_wh_per_g: 4.20
-    co2_g_per_g: 7.20
+    # [CK03] Cooked fresh pork 40 MJ/kg; canteen dish ~78% pork + 22% braising sauce -> ~32.4 MJ/kg = 9.00 Wh/g
+    energy_wh_per_g: 9.00
+    # [PN18] Pig meat 12.31 kg CO2e/kg; ~75% pork content + sauce/seasoning -> 9.20 g CO2e/g
+    co2_g_per_g: 9.20
+    lca_source: "Poore & Nemecek (Science, 2018) [pig meat 12.31 kg CO2e/kg, ~75% dish share]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [cooked pork 40 MJ/kg]"
 
   fried_chicken:
     class_id: 2
@@ -39,8 +65,11 @@ dishes:
     display_name_zh: "炸鸡腿/鸡块"
     category: "meat"
     rho_g_per_full_tray_ratio: 780.0
-    energy_wh_per_g: 3.40
-    co2_g_per_g: 5.50
+    # [CK03] Cooked chicken 35 MJ/kg; ~80% chicken + 20% wheat batter & frying oil (~18 MJ/kg) -> 31.6 MJ/kg = 8.80 Wh/g
+    energy_wh_per_g: 8.80
+    # [PN18] Poultry meat 9.87 kg CO2e/kg (~80%) + wheat batter 1.57 (~10%) + frying oil ~5.5 (~10%) -> 8.60 g CO2e/g
+    co2_g_per_g: 8.60
+    lca_source: "Poore & Nemecek (Science, 2018) [poultry 9.87 kg CO2e/kg]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [cooked chicken 35 MJ/kg]"
 
   tomato_scrambled_egg:
     class_id: 3
@@ -48,8 +77,11 @@ dishes:
     display_name_zh: "番茄炒蛋"
     category: "egg_veg"
     rho_g_per_full_tray_ratio: 760.0
-    energy_wh_per_g: 2.10
-    co2_g_per_g: 2.80
+    # [CK03] ~50% cooked egg (18 MJ/kg) + 42% open-field tomato (~6 MJ/kg) + 8% stir-fry oil (~18 MJ/kg) -> 13.0 MJ/kg = 3.60 Wh/g
+    energy_wh_per_g: 3.60
+    # [PN18] ~50% eggs (4.67) + 42% tomatoes (2.09) + 8% vegetable oil (~5.0) -> 3.60 g CO2e/g
+    co2_g_per_g: 3.60
+    lca_source: "Poore & Nemecek (Science, 2018) [eggs 4.67, tomatoes 2.09 kg CO2e/kg]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [cooked eggs 18 MJ/kg]"
 
   stir_fried_greens:
     class_id: 4
@@ -57,8 +89,11 @@ dishes:
     display_name_zh: "清炒时蔬"
     category: "vegetable"
     rho_g_per_full_tray_ratio: 480.0
-    energy_wh_per_g: 1.10
+    # [CK03] Open-field leafy greens/brassicas (~4 MJ/kg) + 5% oil (~18 MJ/kg) + wok cooking (~1.6 MJ/kg) -> 5.9 MJ/kg = 1.65 Wh/g
+    energy_wh_per_g: 1.65
+    # [PN18] Brassicas 0.51 kg CO2e/kg (~85%) + 5% cooking oil + wok energy -> 0.90 g CO2e/g
     co2_g_per_g: 0.90
+    lca_source: "Poore & Nemecek (Science, 2018) [brassicas 0.51 kg CO2e/kg]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [open-field veg 2-6 MJ/kg]; FAO (2013)"
 
   braised_tofu:
     class_id: 5
@@ -66,8 +101,11 @@ dishes:
     display_name_zh: "红烧豆腐"
     category: "plant_protein"
     rho_g_per_full_tray_ratio: 800.0
-    energy_wh_per_g: 1.70
-    co2_g_per_g: 2.00
+    # [CK03] Cooked soybeans 7.9 MJ/kg + tofu processing/refrigeration & braising (~3.1 MJ/kg) -> 11.0 MJ/kg = 3.05 Wh/g
+    energy_wh_per_g: 3.05
+    # [PN18] Tofu 3.16–3.20 kg CO2e/kg (~85% tofu + 15% sauce/oil) -> 2.90 g CO2e/g
+    co2_g_per_g: 2.90
+    lca_source: "Poore & Nemecek (Science, 2018) [tofu 3.16-3.20 kg CO2e/kg]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [cooked soybeans 7.9 MJ/kg]"
 
   curry_chicken:
     class_id: 6
@@ -75,8 +113,11 @@ dishes:
     display_name_zh: "咖喱鸡"
     category: "meat"
     rho_g_per_full_tray_ratio: 860.0
-    energy_wh_per_g: 3.30
-    co2_g_per_g: 5.20
+    # [CK03] ~55% cooked chicken (35 MJ/kg) + 30% potato/veg (~5 MJ/kg) + 15% curry sauce/oil (~13 MJ/kg) -> 22.7 MJ/kg = 6.30 Wh/g
+    energy_wh_per_g: 6.30
+    # [PN18] ~55% poultry meat (9.87) + 30% potato/veg (0.46) + 15% curry sauce/oil (~3.0) -> 6.00 g CO2e/g
+    co2_g_per_g: 6.00
+    lca_source: "Poore & Nemecek (Science, 2018) [poultry 9.87, potatoes 0.46 kg CO2e/kg]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [cooked chicken 35 MJ/kg]"
 
   fried_noodles:
     class_id: 7
@@ -84,5 +125,8 @@ dishes:
     display_name_zh: "炒面"
     category: "staple"
     rho_g_per_full_tray_ratio: 720.0
-    energy_wh_per_g: 1.85
-    co2_g_per_g: 1.90
+    # [CK03] Cooked wheat pasta/noodles 6.8–7.5 MJ/kg (~77%) + 8% stir-fry oil (~18 MJ/kg) + 15% veg/egg garnish -> 9.0 MJ/kg = 2.50 Wh/g
+    energy_wh_per_g: 2.50
+    # [PN18] Wheat & rye 1.57 kg CO2e/kg dry / 2.2x cooked yield (~77%) + 8% oil + 15% garnish -> 1.60 g CO2e/g
+    co2_g_per_g: 1.60
+    lca_source: "Poore & Nemecek (Science, 2018) [wheat & rye 1.57 kg CO2e/kg dry, 2.2x cooked yield]; Carlsson-Kanyama et al. (Ecol. Econ., 2003) [cooked pasta 6.8-7.5 MJ/kg]"

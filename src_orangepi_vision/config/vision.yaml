@@ -3,6 +3,15 @@ service:
   port: 8000
   mode: "standby" # standby | active
 
+camera:
+  device_index: 0 # USB camera index (or /dev/video0 on Orange Pi 5)
+  width: 1280
+  height: 720
+  warmup_frames: 5 # Drop initial frames for auto-exposure / AWB stabilization
+  jpeg_quality: 90
+  fallback_dir: "data/sample_frames" # Used when USB camera is absent
+  allow_mock_fallback: true
+
 inference:
   # Supported backends: "mock" | "ultralytics" | "rknn"
   backend: "mock"
@@ -23,6 +32,17 @@ calibration:
   dishes_config: "config/dishes_lca.yaml"
   tray_area_cm2: 900.0 # Reference usable tray area (e.g. 30cm x 30cm), calibrate on real tray
   state_store_path: "data/tray_sessions.json"
+  homography:
+    enabled: true
+    dictionary: "DICT_4X4_50"
+    corner_ids: [0, 1, 2, 3] # TL, TR, BR, BL on printable A4 mat
+    span_width_cm: 24.0
+    span_height_cm: 16.0
+    px_per_cm: 30.0
 
 logging:
   ablation_log_csv: "data/ablation_runs.csv"
+
+active_learning:
+  enabled: true
+  hard_samples_dir: "data/hard_samples"

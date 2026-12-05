@@ -1,9 +1,10 @@
-"""Ultralytics YOLO-Seg (.pt / .onnx) backend for local PC & CPU/GPU validation."""
+"""Ultralytics YOLO-Seg (.pt / .onnx / RKNN) backend for local PC and Orange Pi 5 NPU."""
 
 from __future__ import annotations
 
 import base64
 import io
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .base import RawDetection, VisionBackend
@@ -13,10 +14,22 @@ class UltralyticsVisionBackend(VisionBackend):
     backend_name = "ultralytics"
     npu_ready = False
 
+    @staticmethod
+    def is_rknn_model_path(model_path: str | Path) -> bool:
+        """Return True if `model_path` points to a Rockchip RKNN model file or `*_rknn_model` directory."""
+        path = Path(str(model_path))
+        if path.suffix.lower() == ".rknn":
+            return True
+        name_lower = path.name.lower()
+        if name_lower.endswith("_rknn_model"):
+            return True
+        return any(part.lower().endswith("_rknn_model") for part in path.parts)
+
     def __init__(self, model_path: str, imgsz: int = 640, iou_threshold: float = 0.45):
         self.model_path = model_path
         self.imgsz = imgsz
         self.iou_threshold = iou_threshold
+        self.npu_ready = self.is_rknn_model_path(model_path)
         self._model = None
 
     def _ensure_loaded(self):

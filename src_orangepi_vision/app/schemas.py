@@ -25,6 +25,7 @@ class DishResult(BaseModel):
     name: str
     confidence: float = Field(..., ge=0.0, le=1.0)
     area_ratio: float = Field(..., ge=0.0, le=1.0)
+    area_cm2: Optional[float] = Field(default=None, ge=0.0, description="Physical area in cm^2 when ArUco homography is active")
     leftover_ratio: float = Field(..., ge=0.0, le=1.0)
     est_weight_g: float = Field(..., ge=0.0)
     est_energy_wh: float = Field(..., ge=0.0)
@@ -35,6 +36,7 @@ class AnalyzeResponse(BaseModel):
     mode: Literal["before", "after"]
     source: Literal["edge_npu", "cloud_vlm"]
     inference_ms: int = Field(..., ge=0)
+    homography_calibrated: bool = Field(default=False, description="True when 4-corner ArUco perspective rectification succeeded")
     dishes: List[DishResult] = Field(default_factory=list)
     overall_leftover_ratio: float = Field(..., ge=0.0, le=1.0)
     total_leftover_g: float = Field(..., ge=0.0)

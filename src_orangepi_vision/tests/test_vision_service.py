@@ -40,6 +40,7 @@ def _make_client(tmp_path: Path):
     container.calibration.state_store_path = tmp_path / "tray_sessions.json"
     container.calibration._sessions = {}
     container.ablation_log_csv = tmp_path / "ablation_runs.csv"
+    container.hard_samples_dir = tmp_path / "hard_samples"
     return TestClient(create_app(container)), cloud_stub
 
 
@@ -102,3 +103,22 @@ def test_low_confidence_routes_to_cloud_vlm(tmp_path: Path):
     assert cloud_stub.calls == 1
     names = {d["name"] for d in body["dishes"]}
     assert "curry_chicken" in names
+
+
+def test_dishes_lca_config_has_cited_physically_consistent_factors():
+    import yaml
+
+    lca_path = Path(__file__).resolve().parent.parent / "config" / "dishes_lca.yaml"
+    data = yaml.safe_load(lca_path.read_text(encoding="utf-8"))
+    dishes = data["dishes"]
+    assert len(dishes) == 8
+
+    for name, cfg in dishes.items():
+        assert cfg["energy_wh_per_g"] > 0, name
+        assert cfg["co2_g_per_g"] > 0, name
+        assert "Poore & Nemecek" in cfg.get("lca_source", ""), name
+
+    # Physical hierarchy: animal meats > plant protein/staples > leafy greens
+    assert dishes["braised_pork"]["energy_wh_per_g"] > dishes["braised_tofu"]["energy_wh_per_g"]
+    assert dishes["fried_chicken"]["co2_g_per_g"] > dishes["steamed_rice"]["co2_g_per_g"]
+    assert dishes["steamed_rice"]["co2_g_per_g"] > dishes["stir_fried_greens"]["co2_g_per_g"]

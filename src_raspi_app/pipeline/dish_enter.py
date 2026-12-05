@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 import pytz
 from bson import ObjectId
 from hardware.camera.raspberry_camera import capture_image
-from zhipuai import ZhipuAI
 from dotenv import load_dotenv
 
 # 加载环境变量
@@ -17,17 +16,49 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from database import insert_data, get_db_connection
 from utils.user_interaction_logger import interaction_logger
-import sys
-import os
 
 # Add parent directory to path to import services
 sys.path.append(os.path.join(os.path.dirname(__file__), '../'))
+from services.llm_service import ask_vlm_json
 from services.telemetry import send_telemetry
 
 CAMERA_TOKEN = "c1zm08l5c2ko91v785eh"
 
-ZHIPUAI_API_KEY = os.getenv("ZHIPUAI_API_KEY")
 IMG_DIR = "src_raspi_app/temp/captured_dish"
+
+_DISH_ENTER_VLM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "dishes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "category": {"type": "string"},
+                    "calories": {"type": "number"},
+                    "nutrition": {
+                        "type": "object",
+                        "properties": {
+                            "protein_g": {"type": "number"},
+                            "carbs_g": {"type": "number"},
+                            "fat_g": {"type": "number"},
+                            "fiber_g": {"type": "number"},
+                        },
+                        "required": ["protein_g", "carbs_g", "fat_g", "fiber_g"],
+                    },
+                    "ingredients": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                    "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                },
+                "required": ["name", "category", "calories", "nutrition"],
+            },
+        }
+    },
+    "required": ["dishes"],
+}
 
 CANTEEN_DISHES_PROMPT = """
 Main Dishes (Meat/Poultry):
@@ -232,89 +263,43 @@ def capture_and_analyze_dishes():
         "image_path": result
     })
 
-    # 2. 分析图片
-    client = ZhipuAI(api_key=ZHIPUAI_API_KEY)
-
-    # 读取拍摄的图片
+    # 2. 分析图片（统一走 Gemini / OpenAI Structured Output）
     with open(result, "rb") as f:
-        img_b64 = base64.b64encode(f.read()).decode()
-    
-    # 修改后的系统提示词，添加菜品名称标准化要求
+        img_b64 = base64.b64encode(f.read()).decode("utf-8")
+
+    # 菜品名称标准化系统提示词
     system_prompt = f"""You are a professional food nutrition analysis system. Analyze ALL visible dishes in the image and return STRICT JSON format.
 
 CRITICAL REQUIREMENTS:
 1. You MUST identify MULTIPLE dishes if present
 2. Use STANDARDIZED dish names from the reference list below
 3. If a dish matches multiple names, choose the MOST SPECIFIC and STANDARD name
-4. Return EXACTLY this format without any additional text or markers:
+4. Return ONLY valid JSON matching the schema
 
 REFERENCE DISH NAMES (use these EXACT names when matching):
 {CANTEEN_DISHES_PROMPT}
 
 STANDARDIZATION RULES:
 - For "Scrambled Eggs with Tomatoes", NOT "Tomato Scrambled Eggs" or "Eggs with Tomato"
-- For "Yu-Shiang Shredded Pork", NOT "Yuxiang Pork" or "Fish-Flavored Shredded Pork"  
+- For "Yu-Shiang Shredded Pork", NOT "Yuxiang Pork" or "Fish-Flavored Shredded Pork"
 - For "Braised Pork Chop", NOT "Stewed Pork Chop" or "Red-Cooked Pork Chop"
-- Use the EXACT names from the reference list above
-
-RETURN FORMAT:
-{{
-    "dishes": [
-        {{
-            "name": "Standardized dish name from reference list",
-            "category": "Cuisine type",
-            "calories": 400,
-            "nutrition": {{
-                "protein_g": 25,
-                "carbs_g": 45,
-                "fat_g": 15,
-                "fiber_g": 5
-            }},
-            "ingredients": ["ingredient1", "ingredient2"],
-            "confidence": 0.9
-        }}
-    ]
-}}
-
-IMPORTANT:
-- Do NOT include <|begin_of_box|> or <|end_of_box|> markers
-- Return PURE JSON only, no other text
-- Include ALL dishes you see in the image
-- Use STANDARDIZED names to ensure consistency across multiple recordings"""
+- Use the EXACT names from the reference list above"""
 
     try:
-        response = client.chat.completions.create(
-            model="glm-4.5v",
-            messages=[
-                {
-                    "role": "system",
-                    "content": system_prompt
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text", 
-                            "text": "Analyze this food image. Identify EVERY dish you see using STANDARDIZED names from the reference list. Return only PURE JSON with all dishes in the 'dishes' array. Do not include any markers or additional text. CRITICAL: Use exact standardized names to avoid duplicate entries for the same dish."
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:image/jpeg;base64,{img_b64}"
-                            }
-                        }
-                    ]
-                }
-            ],
-            temperature=0.1
+        analysis_result = ask_vlm_json(
+            prompt=(
+                "Analyze this food image. Identify EVERY dish you see using STANDARDIZED names "
+                "from the reference list. Return only valid JSON with all dishes in the 'dishes' "
+                "array including calories, nutrition (protein_g, carbs_g, fat_g, fiber_g), "
+                "ingredients, and confidence."
+            ),
+            image_base64=img_b64,
+            json_schema=_DISH_ENTER_VLM_SCHEMA,
+            mime_type="image/jpeg",
+            system_instruction=system_prompt,
         )
-        
-        result_text = response.choices[0].message.content
-        print("📄 Raw AI response received.")
-        print("=" * 50)
-        print("RAW RESPONSE:")
-        print(result_text)
-        print("=" * 50)
+        result_text = json.dumps(analysis_result, ensure_ascii=False) if analysis_result is not None else ""
+        print("📄 Structured VLM response received.")
 
         # Log the AI response
         interaction_logger.log_pipeline_operation(
@@ -326,17 +311,11 @@ IMPORTANT:
             success=True
         )
 
-        # 使用改进的JSON提取
-        analysis_result = extract_json_from_text(result_text)
+        if isinstance(analysis_result, str):
+            analysis_result = extract_json_from_text(analysis_result)
 
-        if analysis_result is None:
-            print("❌ Failed to extract JSON from response")
-            # 保存原始响应以便调试
-            with open("debug_raw_response.txt", "w", encoding="utf-8") as f:
-                f.write(result_text)
-            print("💾 Raw response saved to debug_raw_response.txt for analysis")
-
-            # Log the failure to extract JSON
+        if not isinstance(analysis_result, dict):
+            print("❌ Failed to obtain structured JSON object from VLM response")
             interaction_logger.log_pipeline_operation(
                 "system",
                 "dish_enter",
@@ -344,7 +323,6 @@ IMPORTANT:
                 {"raw_response_length": len(result_text)},
                 success=False
             )
-
             return None
         
         # 调试：打印提取的结果结构
@@ -383,6 +361,7 @@ IMPORTANT:
         print(f"\n✅ Dish analysis completed! Found {len(valid_dishes)} valid dishes")
         
         # 3. 自动保存到数据库（包含重复检查逻辑）
+        saved_ids = []
         if valid_dishes:
             # Log the dish analysis result before saving
             interaction_logger.log_pipeline_operation(
