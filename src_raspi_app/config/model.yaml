@@ -1,19 +1,26 @@
 local_model:
   path: "../../local_models"
 
+edge_vision:
+  base_url: "http://127.0.0.1:8000"
+  timeout_sec: 15.0
+
 vision_model:
-  provider: "zhipu"
-  model_name: "GLM-4.5V"
+  provider: "gemini"            # "gemini" (preferred) | "openai"
+  model_name: "gemini-4-hydrogen"
+  openai_model_name: "gpt-4o-mini"
   temperature: 0.2
   max_tokens: 2048
 
 text_model:
-  provider: "deepseek"
-  model_name: "DeepSeek-V3.2"
-  temperature: 0.7
+  provider: "gemini"            # "gemini" (preferred) | "openai"
+  model_name: "gemini-4-hydrogen"
+  openai_model_name: "gpt-4o-mini"
+  temperature: 0.5
   max_tokens: 2048
 
 preference_system:
   enable_personalization: true
-  preference_weight: 0.8       # 偏好对推荐结果影响比例
-  update_rate: 0.2             # 每轮对偏好的更新幅度
+  preference_weight: 0.8        # 偏好对推荐结果影响比例
+  update_rate: 0.2              # 每轮对偏好的更新幅度
+  portion_waste_threshold: 0.25 # 历史平均剩菜率超过该阈值时触发“小份/少饭”提示

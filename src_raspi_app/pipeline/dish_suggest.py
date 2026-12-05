@@ -13,6 +13,7 @@ import pytz
 from services.llm_service import ask_llm
 from database.db_connection import get_db_connection
 from utils.user_interaction_logger import interaction_logger
+from pipeline.portion_advisor import compute_portion_advice
 
 
 def process_speech_to_llm(speech_text: str, uid: Optional[str] = None) -> Optional[str]:
@@ -42,20 +43,25 @@ def process_speech_to_llm(speech_text: str, uid: Optional[str] = None) -> Option
     try:
         # 获取用户资料（如果提供了uid）
         user_profile = None
+        waste_history = []
         if uid:
             user_profile = _get_user_profile_by_uid(uid)
+            waste_history = _get_user_waste_history(uid)
+
+        portion_advice = compute_portion_advice(waste_history)
+        portion_hint = portion_advice["summary_tip"]
 
         # 获取当天菜单
         today_menu = _get_today_menu()
         menu_info_str = _format_menu_info(today_menu)
 
-        # 构造提示词，包含用户资料和菜单信息（如果可用）
+        # 构造提示词，包含用户资料、份量剩菜提示和菜单信息（如果可用）
         if user_profile:
             # 将用户资料转换为文本格式
             user_info_str = _format_user_profile(user_profile)
-            prompt = f"Today's menu information: {menu_info_str}\n\nUser profile information: {user_info_str}\n\nUser voice input:{speech_text}\n\nBased on today's menu, user's profile and voice input, please provide appropriate responses or perform corresponding actions. Also, extract relevant information from the user's input and return it in JSON format at the end of your response. Format: {{\"dietary_restrictions\": [], \"favorite_cuisines\": [], \"favorite_foods\": [], \"allergies\": [], \"preferences\": []}} (Do not exceed 50 words except for JSON)"
+            prompt = f"Today's menu information: {menu_info_str}\n\nUser profile information: {user_info_str}\n\nPortion-awareness context: {portion_hint}\n\nUser voice input:{speech_text}\n\nBased on today's menu, user's profile, portion-awareness context, and voice input, please provide concise dish and portion-size recommendations. Also, extract relevant information from the user's input and return it in JSON format at the end of your response. Format: {{\"dietary_restrictions\": [], \"favorite_cuisines\": [], \"favorite_foods\": [], \"allergies\": [], \"preferences\": []}} (Do not exceed 60 words except for JSON)"
         else:
-            prompt = f"Today's menu information: {menu_info_str}\n\nUser voice input:{speech_text}\n\nPlease provide appropriate responses or perform corresponding actions based on today's menu and user's voice input. Also, extract relevant information from the user's input and return it in JSON format at the end of your response. Format: {{\"dietary_restrictions\": [], \"favorite_cuisines\": [], \"favorite_foods\": [], \"allergies\": [], \"preferences\": []}} (Do not exceed 50 words total)"
+            prompt = f"Today's menu information: {menu_info_str}\n\nPortion-awareness context: {portion_hint}\n\nUser voice input:{speech_text}\n\nPlease provide concise dish and portion-size recommendations based on today's menu and user's voice input. Also, extract relevant information from the user's input and return it in JSON format at the end of your response. Format: {{\"dietary_restrictions\": [], \"favorite_cuisines\": [], \"favorite_foods\": [], \"allergies\": [], \"preferences\": []}} (Do not exceed 60 words total)"
 
         logging.info(f"向大模型发送请求: {speech_text}")
 
@@ -157,6 +163,28 @@ def _get_user_profile_by_uid(uid: str) -> Optional[dict]:
     except Exception as e:
         logging.error(f"从数据库获取用户资料时发生错误: {e}")
         return None
+
+
+def _get_user_waste_history(uid: str, limit: int = 10) -> List[Dict[str, Any]]:
+    """获取用户近期餐后剩菜记录（用于份量感知推荐）。"""
+    try:
+        db = get_db_connection()
+        records_col = db["tray_waste_records"]
+        cursor = records_col.find({"user_id": uid}).sort("timestamp", -1).limit(limit)
+        return list(cursor)
+    except Exception as e:
+        logging.warning(f"获取用户剩菜历史失败（将使用默认份量建议）: {e}")
+        return []
+
+
+def suggest_portion_for_tray(
+    uid: str,
+    tray_dishes: List[str],
+    waste_history: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """供 7 寸触屏 Kiosk 直接调用的结构化份量建议接口。"""
+    history = waste_history if waste_history is not None else _get_user_waste_history(uid)
+    return compute_portion_advice(history, current_dishes=tray_dishes)
 
 
 def _get_today_menu() -> List[Dict[str, Any]]:

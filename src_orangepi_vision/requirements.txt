@@ -1,0 +1,23 @@
+# Core API & config
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pyyaml>=6.0.2
+python-dotenv>=1.0.1
+
+# Vision & numerical processing
+numpy>=1.26.0
+pillow>=10.4.0
+opencv-python-headless>=4.10.0
+
+# Cloud VLM providers (Gemini primary, OpenAI compatible fallback)
+google-genai>=3.5.0
+openai>=1.55.0
+
+# Testing
+pytest>=8.3.0
+httpx>=0.27.0
+
+# Optional inference backends (install per target environment):
+# - Local PC / training / ONNX export: ultralytics>=8.3.0, onnxruntime>=1.19.0
+# - Orange Pi 5 (RK3588S NPU): rknn-toolkit-lite2 (installed via Rockchip wheel)

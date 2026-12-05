@@ -1,0 +1,28 @@
+service:
+  host: "0.0.0.0"
+  port: 8000
+  mode: "standby" # standby | active
+
+inference:
+  # Supported backends: "mock" | "ultralytics" | "rknn"
+  backend: "mock"
+  model_path: "models/canteen_seg_v0.pt"
+  imgsz: 640
+  confidence_threshold: 0.70 # Below tau -> route to cloud VLM
+  iou_threshold: 0.45
+
+cloud_fallback:
+  enabled: true
+  # Supported providers: "gemini" | "openai"
+  provider: "gemini"
+  gemini_model: "gemini-4-hydrogen"
+  openai_model: "gpt-4o-mini"
+  timeout_sec: 12.0
+
+calibration:
+  dishes_config: "config/dishes_lca.yaml"
+  tray_area_cm2: 900.0 # Reference usable tray area (e.g. 30cm x 30cm), calibrate on real tray
+  state_store_path: "data/tray_sessions.json"
+
+logging:
+  ablation_log_csv: "data/ablation_runs.csv"

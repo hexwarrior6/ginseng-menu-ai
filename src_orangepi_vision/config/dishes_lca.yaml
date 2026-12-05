@@ -1,0 +1,88 @@
+# CanteenPulse Target Dishes, Surface Density (rho), and LCA Embodied Energy Factors
+# NOTE:
+# - `rho_g_per_full_tray_ratio`: initial prior weight (g) if a dish occupies 100% of normalized tray area (area_ratio = 1.0).
+#   Equivalently: est_weight_g = area_ratio * rho_g_per_full_tray_ratio.
+#   Values below are initial priors and MUST be updated via kitchen-scale calibration (calibration_template.csv).
+# - `energy_wh_per_g`: embodied LCA energy factor (Wh per gram of food), combining agricultural production,
+#   cold-chain/transport, and canteen cooking energy. Refine with cited LCA literature before Interim Report.
+# - `co2_g_per_g`: embodied carbon footprint (g CO2e per gram of food).
+
+default_dish:
+  display_name: "Unknown Dish"
+  category: "mixed"
+  rho_g_per_full_tray_ratio: 650.0
+  energy_wh_per_g: 2.20
+  co2_g_per_g: 2.50
+
+dishes:
+  steamed_rice:
+    class_id: 0
+    display_name: "Steamed Rice"
+    display_name_zh: "白米饭"
+    category: "staple"
+    rho_g_per_full_tray_ratio: 850.0
+    energy_wh_per_g: 1.50
+    co2_g_per_g: 2.70
+
+  braised_pork:
+    class_id: 1
+    display_name: "Braised Pork"
+    display_name_zh: "红烧肉"
+    category: "meat"
+    rho_g_per_full_tray_ratio: 920.0
+    energy_wh_per_g: 4.20
+    co2_g_per_g: 7.20
+
+  fried_chicken:
+    class_id: 2
+    display_name: "Fried Chicken"
+    display_name_zh: "炸鸡腿/鸡块"
+    category: "meat"
+    rho_g_per_full_tray_ratio: 780.0
+    energy_wh_per_g: 3.40
+    co2_g_per_g: 5.50
+
+  tomato_scrambled_egg:
+    class_id: 3
+    display_name: "Tomato Scrambled Egg"
+    display_name_zh: "番茄炒蛋"
+    category: "egg_veg"
+    rho_g_per_full_tray_ratio: 760.0
+    energy_wh_per_g: 2.10
+    co2_g_per_g: 2.80
+
+  stir_fried_greens:
+    class_id: 4
+    display_name: "Stir-Fried Greens"
+    display_name_zh: "清炒时蔬"
+    category: "vegetable"
+    rho_g_per_full_tray_ratio: 480.0
+    energy_wh_per_g: 1.10
+    co2_g_per_g: 0.90
+
+  braised_tofu:
+    class_id: 5
+    display_name: "Braised Tofu"
+    display_name_zh: "红烧豆腐"
+    category: "plant_protein"
+    rho_g_per_full_tray_ratio: 800.0
+    energy_wh_per_g: 1.70
+    co2_g_per_g: 2.00
+
+  curry_chicken:
+    class_id: 6
+    display_name: "Curry Chicken"
+    display_name_zh: "咖喱鸡"
+    category: "meat"
+    rho_g_per_full_tray_ratio: 860.0
+    energy_wh_per_g: 3.30
+    co2_g_per_g: 5.20
+
+  fried_noodles:
+    class_id: 7
+    display_name: "Fried Noodles"
+    display_name_zh: "炒面"
+    category: "staple"
+    rho_g_per_full_tray_ratio: 720.0
+    energy_wh_per_g: 1.85
+    co2_g_per_g: 1.90

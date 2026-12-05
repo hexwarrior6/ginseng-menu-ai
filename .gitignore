@@ -291,3 +291,9 @@ Temporary Items
 # media/
 local_models/
 src_raspi_app/temp/
+src_orangepi_vision/models/*.pt
+src_orangepi_vision/models/*.onnx
+src_orangepi_vision/models/*.rknn
+src_orangepi_vision/data/tray_sessions.json
+src_orangepi_vision/data/ablation_runs.csv
+src_orangepi_vision/data/runs/

@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 import pytz
 from bson import ObjectId
 from hardware.camera.raspberry_camera import capture_image
-from zhipuai import ZhipuAI
 from dotenv import load_dotenv
 
 # 加载环境变量
@@ -23,11 +22,50 @@ import os
 # Add parent directory to path to import services
 sys.path.append(os.path.join(os.path.dirname(__file__), '../'))
 from services.telemetry import send_telemetry
+from services.llm_service import ask_vlm_json
+from services.edge_vision_client import analyze_tray_edge
 
 CAMERA_TOKEN = "c1zm08l5c2ko91v785eh"
 
-ZHIPUAI_API_KEY = os.getenv("ZHIPUAI_API_KEY")
 IMG_DIR = "src_raspi_app/temp/captured_dish"
+
+_PLATE_VLM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "user_response": {"type": "string"},
+        "dishes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "confidence": {"type": "number"},
+                    "description": {"type": "string"},
+                    "calories": {"type": "number"},
+                    "protein": {"type": "number"},
+                    "carbs": {"type": "number"},
+                    "fat": {"type": "number"},
+                },
+                "required": ["name", "confidence"],
+            },
+        },
+    },
+    "required": ["user_response", "dishes"],
+}
+
+
+def analyze_tray_via_edge(uid, tray_id, mode="before", image_path=None):
+    """
+    CanteenPulse primary workflow: delegate tray segmentation & leftover estimation
+    to Orange Pi 5 edge vision service (`POST /api/vision/analyze`).
+    """
+    response = analyze_tray_edge(
+        tray_id=tray_id,
+        mode=mode,
+        user_id=uid,
+        image_path=image_path,
+    )
+    return response
 
 # 菜品列表提示词
 CANTEEN_DISHES_PROMPT = """
@@ -202,77 +240,32 @@ def capture_and_identify_dishes_for_user(uid):
         "image_path": result
     })
     
-    # 2. 分析图片
-    client = ZhipuAI(api_key=ZHIPUAI_API_KEY)
-    
-    # 读取拍摄的图片
+    # 2. 分析图片（已替换原 GLM-4.5V，统一走 Gemini / OpenAI Structured Output）
     with open(result, "rb") as f:
         img_b64 = base64.b64encode(f.read()).decode()
-    
-    # 优化后的系统提示词
+
     system_prompt = f"""You are a food analysis assistant. Identify dishes and provide nutritional info with brief descriptions.
 
 REFERENCE DISHES (use exact names):
 {CANTEEN_DISHES_PROMPT}
 
-RETURN ONLY THIS JSON (no extra text):
-{{
-    "user_response": "YOUR MEAL:\\n\\n1. [Dish1] - [Brief intro 8-12 words]\\n   [cal]kcal | P:[g]g C:[g]g F:[g]g\\n\\n2. [Dish2] - [Brief intro 8-12 words]\\n   [cal]kcal | P:[g]g C:[g]g F:[g]g\\n\\nTOTAL: [total_cal]kcal | [Health tip]",
-    "dishes": [
-        {{
-            "name": "[Exact dish name from reference]",
-            "confidence": 0.95,
-            "description": "[Brief 8-12 word intro]",
-            "calories": 250,
-            "protein": 15,
-            "carbs": 30,
-            "fat": 8
-        }}
-    ]
-}}
-
 RESPONSE RULES:
 - MAX 300 characters for user_response
 - Each dish: name, brief intro (8-12 words), nutrition on next line
-- Description: highlight key ingredient or cooking style
 - Show total calories with health tip
-- Use \\n for line breaks, \\n\\n between dishes
 - Estimate nutrition if uncertain
 - Be concise and informative"""
 
     try:
-        response = client.chat.completions.create(
-            model="glm-4.5v",
-            messages=[
-                {
-                    "role": "system",
-                    "content": system_prompt
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text", 
-                            "text": "Analyze this meal. Return ONLY JSON with nutrition data and brief descriptions. Keep user_response under 300 chars."
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:image/jpeg;base64,{img_b64}"
-                            }
-                        }
-                    ]
-                }
-            ],
-            temperature=0.1
+        analysis_result = ask_vlm_json(
+            prompt="Analyze this meal. Return ONLY JSON with nutrition data and brief descriptions. Keep user_response under 300 chars.",
+            image_base64=img_b64,
+            json_schema=_PLATE_VLM_SCHEMA,
+            mime_type="image/jpeg",
+            system_instruction=system_prompt,
         )
-        
-        result_text = response.choices[0].message.content
-        print("📄 Raw AI response received.")
-        print("=" * 50)
-        print("RAW RESPONSE:")
-        print(result_text)
-        print("=" * 50)
+        result_text = json.dumps(analysis_result, ensure_ascii=False)
+        print("📄 Structured VLM response received.")
 
         # Log the AI response
         interaction_logger.log_pipeline_operation(
@@ -283,9 +276,6 @@ RESPONSE RULES:
             {"raw_response_length": len(result_text)},
             success=True
         )
-
-        # 3. 提取和解析JSON数据
-        analysis_result = extract_json_from_text(result_text)
 
         if analysis_result is None:
             print("❌ Failed to extract JSON from response")
