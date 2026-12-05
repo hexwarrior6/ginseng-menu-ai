@@ -1,0 +1,18 @@
+# YOLO-Seg dataset config for CanteenPulse (aligned with config/dishes_lca.yaml)
+# Place your dataset on the university GPU cluster following standard Ultralytics layout:
+#   <path>/images/train, <path>/images/val
+#   <path>/labels/train, <path>/labels/val  (YOLO polygon segmentation .txt labels)
+
+path: ../data/canteen_seg_dataset
+train: images/train
+val: images/val
+
+names:
+  0: steamed_rice
+  1: braised_pork
+  2: fried_chicken
+  3: tomato_scrambled_egg
+  4: stir_fried_greens
+  5: braised_tofu
+  6: curry_chicken
+  7: fried_noodles

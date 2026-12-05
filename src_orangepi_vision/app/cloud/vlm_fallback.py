@@ -104,12 +104,32 @@ class CloudVLMFallback:
         prompt = self._build_prompt(mode)
 
         if self.provider == "gemini":
-            api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-            if not api_key:
-                raise RuntimeError("GEMINI_API_KEY is not configured.")
             from google import genai
 
-            client = genai.Client(api_key=api_key)
+            use_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "false").strip().lower() in ("1", "true", "yes")
+            api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+            project = (os.getenv("GOOGLE_CLOUD_PROJECT") or "").strip()
+            location = (os.getenv("GOOGLE_CLOUD_LOCATION") or "global").strip()
+
+            if use_vertex:
+                if project:
+                    client_kwargs: Dict[str, Any] = {
+                        "vertexai": True,
+                        "project": project,
+                        "location": location,
+                    }
+                    if api_key:
+                        client_kwargs["api_key"] = api_key
+                    client = genai.Client(**client_kwargs)
+                elif api_key:
+                    client = genai.Client(vertexai=True, api_key=api_key)
+                else:
+                    raise RuntimeError("GOOGLE_GENAI_USE_VERTEXAI=true requires GEMINI_API_KEY or GOOGLE_CLOUD_PROJECT.")
+            else:
+                if not api_key:
+                    raise RuntimeError("GEMINI_API_KEY is not configured.")
+                client = genai.Client(api_key=api_key)
+
             interaction = client.interactions.create(
                 model=self.gemini_model,
                 input=[

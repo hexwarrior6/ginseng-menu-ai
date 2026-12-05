@@ -60,6 +60,36 @@ def _extract_json_dict(raw_text: str) -> Dict[str, Any]:
     return json.loads(text)
 
 
+def _build_gemini_client():
+    """
+    Create google-genai Client supporting both:
+    1) Gemini Developer API (AI Studio / GCP-billed project API key)
+    2) Enterprise Vertex AI (`GOOGLE_GENAI_USE_VERTEXAI=true` with API key or GCP project/location)
+    """
+    from google import genai
+
+    use_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "false").strip().lower() in ("1", "true", "yes")
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    project = (os.getenv("GOOGLE_CLOUD_PROJECT") or "").strip()
+    location = (os.getenv("GOOGLE_CLOUD_LOCATION") or "global").strip()
+
+    if use_vertex:
+        if api_key and not project:
+            return genai.Client(vertexai=True, api_key=api_key)
+        if project:
+            kwargs: Dict[str, Any] = {"vertexai": True, "project": project, "location": location}
+            if api_key:
+                kwargs["api_key"] = api_key
+            return genai.Client(**kwargs)
+        raise RuntimeError(
+            "GOOGLE_GENAI_USE_VERTEXAI=true requires GEMINI_API_KEY and/or GOOGLE_CLOUD_PROJECT."
+        )
+
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY (or GOOGLE_API_KEY) environment variable.")
+    return genai.Client(api_key=api_key)
+
+
 def _call_gemini(
     prompt: str,
     model_name: str,
@@ -69,13 +99,7 @@ def _call_gemini(
     mime_type: str = "image/jpeg",
     json_schema: Optional[Dict[str, Any]] = None,
 ) -> str:
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY (or GOOGLE_API_KEY) environment variable.")
-
-    from google import genai
-
-    client = genai.Client(api_key=api_key)
+    client = _build_gemini_client()
 
     if image_base64:
         content_input: Any = [
