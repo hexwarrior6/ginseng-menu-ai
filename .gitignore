@@ -297,3 +297,6 @@ src_orangepi_vision/models/*.rknn
 src_orangepi_vision/data/tray_sessions.json
 src_orangepi_vision/data/ablation_runs.csv
 src_orangepi_vision/data/runs/
+src_orangepi_vision/data/canteen_seg_dataset/
+src_orangepi_vision/data/canteen_seg_v1/
+src_orangepi_vision/data/raw/

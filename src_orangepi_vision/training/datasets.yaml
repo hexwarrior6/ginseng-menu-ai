@@ -1,0 +1,40 @@
+# Declarative dataset registry & FoodSeg103 -> CanteenPulse class mapping
+# Keep raw datasets gitignored; version-control only this manifest and conversion scripts.
+
+sources:
+  foodseg103:
+    type: huggingface
+    repo_id: "EduardoPacheco/FoodSeg103"
+    splits:
+      train: "train"
+      val: "validation"
+    notes: "7,118 images, 103 pixel-level food categories. Used for zero-click v0 baseline training."
+
+  uec_foodpix_complete:
+    type: manual_url
+    homepage: "http://mm.cs.uec.ac.jp/uecfoodpix/"
+    notes: "10,000 Asian meal images with manually refined masks (non-commercial research license)."
+
+  roboflow_canteen_v1:
+    type: roboflow_export
+    homepage: "https://universe.roboflow.com/"
+    notes: "Search 'canteen tray' / 'food waste' (Instance Segmentation) or upload 30-50 real top-down tray photos."
+
+# Map FoodSeg103 pixel class IDs (0..103) -> CanteenPulse target class IDs (0..7)
+# Aligned with config/dataset_yolo_seg.yaml and config/dishes_lca.yaml:
+#   0: steamed_rice
+#   1: braised_pork
+#   2: fried_chicken
+#   3: tomato_scrambled_egg
+#   4: stir_fried_greens
+#   5: braised_tofu
+#   6: curry_chicken (reserved for v1 NTU canteen real-dish fine-tuning)
+#   7: fried_noodles
+foodseg103_to_canteenpulse:
+  0: [66]                                  # rice -> steamed_rice
+  1: [47]                                  # pork -> braised_pork
+  2: [48]                                  # chicken duck -> fried_chicken
+  3: [24]                                  # egg -> tomato_scrambled_egg
+  4: [77, 80, 85, 87, 88, 90, 91, 95, 96]  # leafy & green veggies -> stir_fried_greens
+  5: [68]                                  # tofu -> braised_tofu
+  7: [64, 65]                              # pasta, noodles -> fried_noodles

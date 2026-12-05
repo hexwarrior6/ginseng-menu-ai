@@ -1,0 +1,10 @@
+# University GPU cluster training & dataset conversion dependencies
+ultralytics>=8.3.0
+datasets>=3.0.0
+huggingface_hub>=0.26.0
+opencv-python-headless>=4.10.0
+pillow>=10.4.0
+numpy>=1.26.0
+pyyaml>=6.0.2
+onnx>=1.16.0
+onnxsim>=0.4.36
